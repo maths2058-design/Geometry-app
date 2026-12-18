@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Geometry App</title>
+<title>Geometry App – Smart Board &amp; Desktop</title>
 <meta name="claude:search" content="Geometry App for Class 10 Mathematics: four circle theorem experimental verifications and three area theorem proofs, animated step by step on a portrait canvas. Write on it with a finger, switch between black and white paper, and record it as a video.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <style>
@@ -27,6 +27,11 @@ button:focus-visible{outline:3px solid var(--blue)}
 <h2>Area theorems: proof by area method</h2>
 <div id="acards"></div>
 <p>In an area proof, drag on the figure to move PQ.</p>
+<div id="modes"><p>Screen:</p>
+<button data-act="mode" data-m="phone"><i>📱</i> Phone</button>
+<button data-act="mode" data-m="desk"><i>💻</i> Desktop</button>
+<button data-act="mode" data-m="board"><i>🖥</i> Smart board</button></div>
+<p id="keys">Keyboard: → / Enter = next · ← = back · Space = autoplay · P = pencil · U or Ctrl+Z = undo · X = clear · F = fullscreen · R = restart · E = full note</p>
 <button data-act="theme"></button>
 </section>
 <section id="practice" hidden>
@@ -44,6 +49,37 @@ button:focus-visible{outline:3px solid var(--blue)}
 #tools button{flex:0 0 auto;min-width:66px;min-height:58px;padding:4px 8px;font-size:13px;line-height:1.2}
 #tools i{display:block;font-style:normal;font-size:21px}
 #tools button.on{border:3px solid var(--red)}</style>
+<style id="modecss">
+#modes{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;align-items:center}
+#modes p{margin:0 6px 0 0}
+#modes button.on{border:3px solid var(--red)}
+#keys{display:none;font-size:15px;opacity:.85}
+.mode-desk #keys,.mode-board #keys{display:block}
+.mode-desk #home,.mode-board #home,.mode-desk #practice,.mode-board #practice{max-width:1100px}
+.mode-desk #cards,.mode-desk #acards,.mode-board #cards,.mode-board #acards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mode-desk .card,.mode-board .card{margin:0}
+body.mode-board{font-size:27px}
+.mode-board #home,.mode-board #practice{max-width:1500px}
+.mode-board button{min-height:72px;font-size:24px;border-radius:16px}
+.mode-board h1{font-size:40px}.mode-board #home h2{font-size:32px}
+.mode-board #hlogo{width:170px;height:170px}
+.mode-board #keys{font-size:22px}
+.mode-desk #studio,.mode-board #studio{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr) auto auto}
+.mode-board #studio{grid-template-columns:minmax(0,1fr) 460px}
+.mode-desk #stage,.mode-board #stage{grid-column:1;grid-row:1}
+.mode-desk #status,.mode-board #status{grid-column:1;grid-row:2;font-size:16px}
+.mode-board #status{font-size:24px;padding:4px 10px}
+.mode-desk #depthbar,.mode-board #depthbar{grid-column:1;grid-row:3}
+.mode-desk #tools,.mode-board #tools{grid-column:2;grid-row:1/-1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:min-content;align-content:start;gap:8px;overflow-y:auto;overflow-x:hidden;white-space:normal;padding:10px;border-left:2px solid var(--edge)}
+.mode-desk #tools button,.mode-board #tools button{min-width:0;min-height:68px;font-size:15px}
+.mode-board #tools button{min-height:100px;font-size:22px}
+.mode-desk #tools i,.mode-board #tools i{font-size:26px}
+.mode-board #tools i{font-size:40px}
+.mode-desk #tools [data-act=next],.mode-board #tools [data-act=next]{grid-column:1/-1;order:-3;min-height:110px;background:var(--blue);color:var(--bg);font-weight:700;font-size:22px}
+.mode-board #tools [data-act=next]{min-height:160px;font-size:34px}
+.mode-desk #tools [data-act=prev],.mode-board #tools [data-act=prev]{order:-2}
+.mode-desk #tools [data-act=play],.mode-board #tools [data-act=play]{order:-1}
+</style>
 <section id="studio" hidden>
 <div id="stage"><canvas id="cv" width="1080" height="1920" aria-label="Verification note"></canvas><video id="vid" controls playsinline hidden></video></div>
 <p id="status" aria-live="polite"></p>
@@ -71,6 +107,9 @@ button:focus-visible{outline:3px solid var(--blue)}
 <button data-act="safe" id="safe" class="on"><i>📱</i>TikTok space</button>
 <button data-act="photo"><i>🖼</i>Picture</button>
 <button data-act="practice"><i>👆</i>Practice</button>
+<button data-act="size" id="size"></button>
+<button data-act="fs"><i>⛶</i>Fullscreen</button>
+<button data-act="mode" id="modebtn"></button>
 <button data-act="home"><i>🏠</i>Home</button>
 </nav>
 </section>
@@ -2476,7 +2515,8 @@ g.fillStyle=HEX.wood;g.beginPath();g.moveTo(0,0);g.lineTo(34,-14);g.lineTo(34,14
 g.fillStyle=HEX.ink;g.beginPath();g.moveTo(0,0);g.lineTo(10,-4);g.lineTo(10,4);g.fill();
 g.fillStyle=HEX.pencil;g.fillRect(34,-14,100,28);g.fillStyle=HEX.red;g.fillRect(134,-14,22,28);g.restore();
 }
-let safe=true;
+let safe=true,mode="phone";const PENW=[9,16,26];let penS=0;
+function applyMode(m,keep){mode=m;document.body.className="mode-"+m;try{localStorage.setItem("cv-mode",m)}catch(e){}if(!keep){safe=m=="phone";penS=m=="board"?1:0}dirty=true}
 const view=()=>safe?{x:8,y:50,k:.88}:{x:27,y:40,k:.95};
 function frame(){
 tip=null;g.fillStyle=HEX.bg;g.fillRect(0,0,1080,1920);
@@ -2488,9 +2528,9 @@ for(const b of pages[page])if(b.first<=i)b.draw(b.y);
 if(writer&&tip&&t<1)pencilAt(tip);
 g.restore();badges()}}
 for(const s of strokes){if(s.page!=page)continue;
-g.strokeStyle=g.fillStyle=penColours()[s.c];g.lineWidth=9;g.lineCap=g.lineJoin="round";
+g.strokeStyle=g.fillStyle=penColours()[s.c];g.lineWidth=s.w||9;g.lineCap=g.lineJoin="round";
 g.beginPath();s.pts.forEach((p,k)=>k?g.lineTo(...p):g.moveTo(...p));
-if(s.pts.length>1)g.stroke();else{g.beginPath();g.arc(...s.pts[0],5,0,7);g.fill()}}
+if(s.pts.length>1)g.stroke();else{g.beginPath();g.arc(...s.pts[0],(s.w||9)/2,0,7);g.fill()}}
 }
 function ui(){
 $("#play").innerHTML=playing?"<i>⏸</i>Pause":"<i>▶</i>Autoplay";$("#play").classList.toggle("on",playing);
@@ -2504,6 +2544,9 @@ $("#third").innerHTML=nfig==2?"<i>➕</i>Figure III":"<i>➖</i>Figure III";
 $("#pen").classList.toggle("on",penOn);$("#writer").classList.toggle("on",writer);$("#safe").classList.toggle("on",safe);
 $("#colour").querySelector("i").style.color=penColours()[penN];
 $("#cv").style.touchAction=penOn||area?"none":"auto";
+const MI={phone:["📱","Phone"],desk:["💻","Desktop"],board:["🖥","Smart board"]};
+document.querySelectorAll('[data-act="mode"]').forEach(b=>{if(b.dataset.m)b.classList.toggle("on",b.dataset.m==mode);else b.innerHTML=`<i>${MI[mode][0]}</i>${MI[mode][1]}`});
+$("#size").innerHTML=`<i>${["•","●","⬤"][penS]}</i>Pen ${["thin","medium","thick"][penS]}`;
 $("#third").hidden=area;document.querySelector('[data-act="practice"]').hidden=area;
 dirty=true;
 }
@@ -2683,16 +2726,19 @@ safe(){safe=!safe},
 third(){dropRec();nfig=nfig==2?3:2;video=null;hideVideo();rebuild();playing=false;jump(steps.length-2,true)},
 photo(){hideVideo();frame();cv.toBlob(b=>saveFile(b,`${area?"area-theorem":"circle-verification"}-${cur+1}.png`))},
 practice(){dropRec();playing=anim=false;P={...T[cur].figs[0]};show("practice");pdraw()},
-home(){dropRec();playing=anim=false;hideVideo();show("home")}
+home(){dropRec();playing=anim=false;hideVideo();show("home")},
+size(){penS=(penS+1)%3},
+fs(){const d=document;if(d.fullscreenElement)d.exitFullscreen();else if(d.documentElement.requestFullscreen)d.documentElement.requestFullscreen().catch(()=>{})},
+mode(b){const o=["phone","desk","board"];applyMode(b&&b.dataset&&b.dataset.m?b.dataset.m:o[(o.indexOf(mode)+1)%3],false)}
 };
-document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(b){ACT[b.dataset.act]();ui()}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(b){ACT[b.dataset.act](b);ui();if(b.blur)b.blur()}});
 $("#pback").onclick=()=>show("studio");
 
 /* finger pencil: the canvas keeps its 9:16 shape inside the element */
 function toCanvas(e){const r=cv.getBoundingClientRect(),k=Math.min(r.width/1080,r.height/1920);
 return[(e.clientX-r.left-(r.width-1080*k)/2)/k,(e.clientY-r.top-(r.height-1920*k)/2)/k]}
 let sliding=false;
-cv.onpointerdown=e=>{if(!penOn){if(area&&movePQ(e)){sliding=true;cv.setPointerCapture(e.pointerId)}return}cv.setPointerCapture(e.pointerId);stroke={page:pageOf(i),c:penN,pts:[toCanvas(e)]};strokes.push(stroke);dirty=true};
+cv.onpointerdown=e=>{if(!penOn){if(area&&movePQ(e)){sliding=true;cv.setPointerCapture(e.pointerId)}return}cv.setPointerCapture(e.pointerId);stroke={page:pageOf(i),c:penN,w:PENW[penS],pts:[toCanvas(e)]};strokes.push(stroke);dirty=true};
 cv.onpointermove=e=>{if(sliding)movePQ(e);if(stroke){stroke.pts.push(toCanvas(e));dirty=true}};
 cv.onpointerup=cv.onpointercancel=()=>{stroke=null;sliding=false};
 let P={},drag=null;
@@ -2729,6 +2775,15 @@ T.forEach((th,n)=>{const b=document.createElement("button");b.className="card";b
 function refit(){Promise.all(["44px KaTeX_Main","44px KaTeX_AMS"].map(f=>document.fonts.load(f,"A∴"))).then(()=>{pages=area?areaLayout():layout();dirty=true},()=>{})}
 AT.forEach((th,n)=>{const b=document.createElement("button");b.className="card";b.innerHTML=`<b>${n+1}. ${th.title}</b><br>${th.stmt}`;b.onclick=()=>{area=true;nfig=2;open_(n);refit()};$("#acards").append(b)});
 $("#hlogo").src=LOGO.src;
+document.addEventListener("keydown",e=>{
+if($("#studio").hidden||e.metaKey||e.altKey||(e.target.matches&&e.target.matches("input")))return;
+const k=e.key;if(e.ctrlKey&&k.toLowerCase()!="z")return;
+const M={ArrowRight:"next",PageDown:"next",Enter:"next",ArrowLeft:"prev",PageUp:"prev"," ":"play",p:"pen",u:"undo",z:"undo",x:"clear",f:"fs",r:"restart",e:"full",Home:"restart",End:"full"};
+const a=M[k.length==1?k.toLowerCase():k];if(!a)return;
+e.preventDefault();ACT[a]();ui()});
+let m0=null;try{m0=localStorage.getItem("cv-mode")}catch(e){}
+if(!["phone","desk","board"].includes(m0))m0=matchMedia("(min-width:900px) and (orientation:landscape)").matches?"desk":"phone";
+applyMode(m0,false);ui();
 applyTheme();requestAnimationFrame(tick);
 </script>
 </body>
